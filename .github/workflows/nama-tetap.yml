@@ -1,0 +1,29 @@
+name: Salin file dengan nama tetap
+# Membuat salinan "MineGeo-Setup.exe" di setiap rilis, supaya link unduhan langsung tidak pernah berubah:
+#   https://github.com/Darma1999/minegeo-releases/releases/latest/download/MineGeo-Setup.exe
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nama-tetap.yml']
+permissions:
+  contents: write
+jobs:
+  salin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Salin aset terbaru menjadi MineGeo-Setup.exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [ -n "$TAG" ] || TAG=$(gh release view -R "$R" --json tagName -q .tagName)
+          F=$(gh release view "$TAG" -R "$R" --json assets -q '.assets[].name' | grep -E '^MineGeo-Setup-[0-9.]+.exe$' | head -1)
+          if [ -z "$F" ]; then echo "Tidak ada file yang cocok di rilis $TAG"; exit 0; fi
+          mkdir -p /tmp/a && gh release download "$TAG" -R "$R" -p "$F" -D /tmp/a
+          cp "/tmp/a/$F" "/tmp/a/MineGeo-Setup.exe"
+          gh release upload "$TAG" -R "$R" "/tmp/a/MineGeo-Setup.exe" --clobber
+          echo "Siap: https://github.com/$R/releases/latest/download/MineGeo-Setup.exe"
